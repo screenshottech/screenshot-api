@@ -46,10 +46,6 @@ class AdminController : KoinComponent {
             println("[AdminController] listUsers - Roles: ${principal.roles.map { it.name }}")
             println("[AdminController] listUsers - canManageUsers(): ${principal.canManageUsers()}")
 
-            // Let's also check the raw Authorization header
-            val authHeader = call.request.headers["Authorization"]
-            println("[AdminController] Authorization header: ${authHeader?.take(50)}...")
-
             if (!principal.canManageUsers()) {
                 println("[AdminController] listUsers - Access denied for user ${principal.email}")
                 call.respond(

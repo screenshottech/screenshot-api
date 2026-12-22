@@ -47,7 +47,9 @@ import dev.screenshotapi.workers.JobRetryScheduler
 import dev.screenshotapi.workers.WebhookRetryWorker
 import dev.screenshotapi.workers.WorkerManager
 import io.ktor.client.*
+import io.ktor.client.engine.*
 import io.ktor.client.engine.cio.*
+import io.ktor.client.plugins.*
 import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -55,7 +57,9 @@ import io.lettuce.core.RedisClient
 import io.lettuce.core.api.StatefulRedisConnection
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.Database
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import org.koin.ktor.plugin.Koin
 import org.koin.logger.slf4jLogger
 import org.slf4j.LoggerFactory
@@ -118,7 +122,9 @@ fun repositoryModule(config: AppConfig) = module {
     single<StorageOutputPort> { StorageFactory.create(config.storage) }
     single<HashingPort> { BCryptHashingAdapter() }
     single<HmacPort> { HmacAdapter(get()) }
-    single<UrlSecurityPort> { UrlSecurityAdapter() }
+    single { EgressPolicy.load() }
+    single<UrlSecurityPort> { UrlSecurityAdapter(get()) }
+    single { EgressGuardProxy(get()) } onClose { it?.close() }
     single<PaymentGatewayPort> { StripePaymentGatewayAdapter(get<StripeConfig>(), get<PlanRepository>()) }
 
     single<TokenGenerationPort> { TokenGenerationAdapter(get<ScreenshotTokenService>()) }
@@ -277,8 +283,8 @@ fun useCaseModule() = module {
     single { UpdateApiKeyUseCase(get<ApiKeyRepository>()) }
     single { DeleteApiKeyUseCase(get<ApiKeyRepository>()) }
     single { ListApiKeysUseCase(get<ApiKeyRepository>(), get<UserRepository>()) }
-    single { AuthenticateUserUseCase(get<UserRepository>()) }
-    single { RegisterUserUseCase(get<UserRepository>(), get<PlanRepository>(), getOrNull<SendWelcomeEmailUseCase>()) }
+    single { AuthenticateUserUseCase(get<UserRepository>(), get<HashingPort>()) }
+    single { RegisterUserUseCase(get<UserRepository>(), get<PlanRepository>(), get<HashingPort>(), getOrNull<SendWelcomeEmailUseCase>()) }
     single { GetUserProfileUseCase(get<UserRepository>()) }
     single { GetUserUsageUseCase(get<UserRepository>(), get<ScreenshotRepository>(), get<PlanRepository>()) }
     single { GetUserUsageTimelineUseCase(get<UsageRepository>(), get<UserRepository>()) }
@@ -303,12 +309,13 @@ fun useCaseModule() = module {
     single { CreateBillingPortalSessionUseCase(get<UserRepository>(), get<SubscriptionRepository>(), get<PaymentGatewayPort>()) }
 
     // Webhook use cases
-    single { CreateWebhookUseCase(get<WebhookConfigurationRepository>(), get<UserRepository>()) }
-    single { UpdateWebhookUseCase(get<WebhookConfigurationRepository>()) }
+    single { WebhookUrlValidator(get<UrlSecurityPort>()) }
+    single { CreateWebhookUseCase(get<WebhookConfigurationRepository>(), get<UserRepository>(), get()) }
+    single { UpdateWebhookUseCase(get<WebhookConfigurationRepository>(), get()) }
     single { DeleteWebhookUseCase(get<WebhookConfigurationRepository>()) }
     single { ListWebhooksUseCase(get<WebhookConfigurationRepository>()) }
     single { RegenerateWebhookSecretUseCase(get<WebhookConfigurationRepository>()) }
-    single { SendWebhookUseCase(get<WebhookConfigurationRepository>(), get<WebhookDeliveryRepository>(), get<HttpClient>(), get<AppConfig>().webhook) }
+    single { SendWebhookUseCase(get<WebhookConfigurationRepository>(), get<WebhookDeliveryRepository>(), get<HttpClient>(named("webhook")), get<AppConfig>().webhook) }
     single { GetWebhookDeliveriesUseCase(get<WebhookConfigurationRepository>(), get<WebhookDeliveryRepository>()) }
     single { CleanupWebhookDeliveriesUseCase(get<WebhookDeliveryRepository>()) }
 
@@ -360,7 +367,7 @@ fun useCaseModule() = module {
 fun serviceModule() = module {
     // Screenshot token service - must be before ScreenshotService
     single { ScreenshotTokenService(get<HmacPort>(), get<AuthConfig>()) }
-    single<ScreenshotService> { ScreenshotServiceImpl(get(), get(), get<UrlSecurityPort>(), getOrNull<ScreenshotTokenService>()) }
+    single<ScreenshotService> { ScreenshotServiceImpl(get(), get(), get<UrlSecurityPort>(), get<EgressGuardProxy>(), getOrNull<ScreenshotTokenService>()) }
     single { BrowserPoolManager(get<ScreenshotConfig>()) }
     single<EmailProvider> { createEmailProvider(get<EmailConfig>()) }
     single { EmailService(get<EmailProvider>(), get<EmailConfig>()) }
@@ -387,6 +394,8 @@ fun serviceModule() = module {
         storagePort = get(),
         httpClient = get()
     ) }
+    // Webhook URLs come from users, so deliveries go through the egress guard and never follow redirects
+    single<HttpClient>(named("webhook")) { createWebhookHttpClient(get<EgressGuardProxy>(), get<AppConfig>().webhook) }
     single<HttpClient> {
         HttpClient(CIO) {
             install(ContentNegotiation) {
@@ -469,4 +478,10 @@ fun controllerModule() = module {
     single { AdminController() }
     single { HealthController() }
     single { WebhookController() }
+}
+
+fun createWebhookHttpClient(egressGuardProxy: EgressGuardProxy, config: WebhookConfig): HttpClient = HttpClient(CIO) {
+    followRedirects = false
+    engine { proxy = ProxyBuilder.http(egressGuardProxy.url) }
+    install(HttpTimeout) { requestTimeoutMillis = config.timeoutSeconds * 1000 }
 }

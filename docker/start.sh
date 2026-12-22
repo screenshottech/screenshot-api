@@ -97,6 +97,12 @@ fi
 echo "📁 Creating directories..."
 mkdir -p screenshots logs
 
+# Generate a private JWT secret on first run (.env is git-ignored)
+if [ -z "$JWT_SECRET" ] && ! grep -q '^JWT_SECRET=' .env 2>/dev/null; then
+    echo "🔑 Generating JWT_SECRET in .env..."
+    echo "JWT_SECRET=$(openssl rand -base64 32)" >> .env
+fi
+
 # Build Docker images if requested
 if [ "$REBUILD" = "true" ]; then
     echo "🔨 Building Docker images..."

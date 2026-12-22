@@ -25,8 +25,6 @@ fun Application.configureRateLimit() {
                 // Use hybrid authentication to get user ID (JWT OR API Key)
                 val apiKeyPrincipal = call.principal<ApiKeyPrincipal>()
                 val userPrincipal = call.principal<UserPrincipal>()
-                val authHeader = call.request.headers["Authorization"]
-                val apiKeyHeader = call.request.headers["X-API-Key"]
                 
                 val userId = try {
                     call.requireHybridUserId()
@@ -36,7 +34,6 @@ fun Application.configureRateLimit() {
                 }
                 
                 call.application.log.info("📷 SCREENSHOTS requestKey - ApiKeyPrincipal: $apiKeyPrincipal, UserPrincipal: $userPrincipal, UserId: $userId, URI: ${call.request.local.uri}")
-                call.application.log.info("📷 SCREENSHOTS Headers - Authorization: ${authHeader?.take(20)}..., X-API-Key: ${apiKeyHeader?.take(10)}...")
                 userId ?: "anonymous"
             }
 
@@ -99,8 +96,6 @@ fun Application.configureRateLimit() {
                 // Use hybrid authentication to get user ID (JWT OR API Key)
                 val apiKeyPrincipal = call.principal<ApiKeyPrincipal>()
                 val userPrincipal = call.principal<UserPrincipal>()
-                val authHeader = call.request.headers["Authorization"]
-                val apiKeyHeader = call.request.headers["X-API-Key"]
                 
                 val userId = try {
                     call.requireHybridUserId()
@@ -110,7 +105,6 @@ fun Application.configureRateLimit() {
                 }
                 
                 call.application.log.info("🔍 ANALYSIS requestKey - ApiKeyPrincipal: $apiKeyPrincipal, UserPrincipal: $userPrincipal, UserId: $userId, URI: ${call.request.local.uri}")
-                call.application.log.info("🔍 ANALYSIS Headers - Authorization: ${authHeader?.take(20)}..., X-API-Key: ${apiKeyHeader?.take(10)}...")
                 userId ?: "anonymous"
             }
 

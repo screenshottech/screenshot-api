@@ -11,7 +11,8 @@ import java.util.Base64
 
 class CreateWebhookUseCase(
     private val webhookRepository: WebhookConfigurationRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val webhookUrlValidator: WebhookUrlValidator
 ) {
     companion object {
         const val MAX_WEBHOOKS_PER_USER = 10
@@ -32,7 +33,7 @@ class CreateWebhookUseCase(
             throw ValidationException.LimitExceeded("webhooks", MAX_WEBHOOKS_PER_USER, existingCount.toInt())
         }
         
-        validateWebhookUrl(url)
+        webhookUrlValidator.validate(url)
         val secret = generateSecureSecret()
         
         val webhook = WebhookConfiguration(
@@ -46,20 +47,7 @@ class CreateWebhookUseCase(
         
         return webhookRepository.save(webhook)
     }
-    
-    private fun validateWebhookUrl(url: String) {
-        when {
-            !url.startsWith("https://") && !url.startsWith("http://") -> {
-                throw ValidationException.InvalidFormat("url", "must start with http:// or https://")
-            }
-            url.startsWith("http://") && !url.contains("localhost") && !url.contains("127.0.0.1") -> {
-                throw ValidationException.Custom("HTTP webhooks are only allowed for localhost", "url")
-            }
-            url.length > 2048 -> {
-                throw ValidationException.InvalidRange("url", max = 2048)
-            }
-        }
-    }
+
     
     private fun generateSecureSecret(): String {
         val bytes = ByteArray(SECRET_LENGTH)

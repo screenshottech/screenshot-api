@@ -12,14 +12,6 @@ interface UrlSecurityPort {
      * @return UrlValidationResult with validation details
      */
     suspend fun validateUrl(url: String): UrlValidationResult
-    
-    /**
-     * Resolves URL to its final destination after following redirects
-     * @param url The URL to resolve
-     * @param maxRedirects Maximum number of redirects to follow (default: 5)
-     * @return ResolvedUrl with final destination and redirect chain
-     */
-    suspend fun resolveUrl(url: String, maxRedirects: Int = 5): ResolvedUrl
 }
 
 /**
@@ -34,16 +26,6 @@ data class UrlValidationResult(
 )
 
 /**
- * Resolved URL with redirect information
- */
-data class ResolvedUrl(
-    val finalUrl: String,
-    val finalIp: String,
-    val redirectChain: List<String> = emptyList(),
-    val redirectCount: Int = 0
-)
-
-/**
  * Types of security risks detected
  */
 enum class SecurityRisk {
@@ -51,6 +33,7 @@ enum class SecurityRisk {
     LOCALHOST_ACCESS,           // Accessing localhost/loopback
     CLOUD_METADATA_ACCESS,      // AWS/GCP/Azure metadata endpoints
     SUSPICIOUS_REDIRECT,        // Redirect to private/internal resource
+    BLOCKED_PORT,               // Port outside the allowed list
     BLOCKED_SCHEME,            // Non-HTTP schemes (file://, ftp://, etc.)
     DNS_REBINDING,             // Potential DNS rebinding attack
     INVALID_URL_FORMAT,        // Malformed URL

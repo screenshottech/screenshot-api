@@ -2,10 +2,12 @@ package dev.screenshotapi.core.usecases.auth
 
 import dev.screenshotapi.core.domain.exceptions.AuthenticationException
 import dev.screenshotapi.core.domain.repositories.UserRepository
+import dev.screenshotapi.core.ports.output.HashingPort
 import dev.screenshotapi.core.usecases.common.UseCase
 
 class AuthenticateUserUseCase(
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val hashingPort: HashingPort
 ) : UseCase<AuthenticateUserRequest, AuthenticateUserResponse> {
     
     override suspend fun invoke(request: AuthenticateUserRequest): AuthenticateUserResponse {
@@ -13,9 +15,7 @@ class AuthenticateUserUseCase(
         val user = userRepository.findByEmail(request.email)
             ?: throw AuthenticationException.InvalidCredentials()
         
-        // Verify password (using simple hash for now, should use BCrypt in production)
-        val expectedHash = request.password.hashCode().toString()
-        if (user.passwordHash == null || user.passwordHash != expectedHash) {
+        if (user.passwordHash == null || !hashingPort.verifyHash(request.password, user.passwordHash)) {
             throw AuthenticationException.InvalidCredentials()
         }
         
