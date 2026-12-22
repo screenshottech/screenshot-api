@@ -29,9 +29,6 @@ fun Application.configureRouting() {
         get("/ready") { healthController.ready(call) }
         get("/metrics") { healthController.metrics(call) }
 
-        // Test endpoint for screenshot generation
-        get("/test-screenshot") { healthController.testScreenshot(call) }
-
         // Static file serving for screenshots (uses same path as storage)
         staticFiles("/files", File(appConfig.storage.localPath))
 

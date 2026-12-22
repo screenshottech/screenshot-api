@@ -80,7 +80,7 @@ services:
       REDIS_URL: "redis://redis:6379"
       
       # JWT configuration
-      JWT_SECRET: "your-super-secret-jwt-key-for-production-change-this"
+      JWT_SECRET: "${JWT_SECRET:-}"  # Required. docker/start.sh generates one in .env
       JWT_ISSUER: "screenshotapi"
       JWT_AUDIENCE: "screenshotapi-users"
       JWT_EXPIRATION_HOURS: "24"

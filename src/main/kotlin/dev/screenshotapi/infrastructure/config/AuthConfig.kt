@@ -1,5 +1,7 @@
 package dev.screenshotapi.infrastructure.config
 
+import java.security.SecureRandom
+import java.util.Base64
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
@@ -69,53 +71,33 @@ data class AuthConfig(
             )
         }
         
+        // Published in this repository at some point, so anyone could sign tokens with them
+        private val KNOWN_PUBLIC_SECRETS = setOf(
+            "your-super-secret-jwt-key-for-production-change-this",
+            "development-jwt-secret-key-for-local-testing-only-change-in-production-32chars",
+            "your-secure-jwt-secret-min-32-chars"
+        )
+
         /**
-         * Load JWT secret with environment-specific validation
-         * Requires JWT_SECRET environment variable in production for security
-         * 
-         * For production deployment, generate a secure secret using:
-         * openssl rand -base64 32
-         * or
-         * head -c 32 /dev/urandom | base64
+         * A strong JWT_SECRET is mandatory everywhere except LOCAL, where a random one is
+         * generated per process (sessions do not survive a restart).
          */
-        private fun loadJwtSecret(environment: Environment): String {
-            val jwtSecret = System.getenv("JWT_SECRET")
-            
-            return when {
-                // Production: JWT_SECRET is mandatory with strict validation
-                environment.isProduction -> {
-                    if (jwtSecret.isNullOrBlank()) {
-                        throw IllegalStateException(
-                            "JWT_SECRET environment variable is required in production. " +
-                            "Generate a strong secret with: openssl rand -base64 32"
-                        )
-                    }
-                    
-                    // Validate secret strength in production
-                    if (jwtSecret.length < 32) {
-                        throw IllegalStateException(
-                            "JWT_SECRET must be at least 32 characters long in production. " +
-                            "Current length: ${jwtSecret.length}. " +
-                            "Generate a new one with: openssl rand -base64 32"
-                        )
-                    }
-                    
-                    // Additional entropy validation
-                    if (jwtSecret.matches(Regex("^[a-zA-Z0-9]{32}$"))) {
-                        throw IllegalStateException(
-                            "JWT_SECRET appears to be low entropy. " +
-                            "Use a cryptographically secure generator: openssl rand -base64 32"
-                        )
-                    }
-                    
-                    jwtSecret
-                }
-                
-                // Development/Staging: Use provided secret or safe default
-                else -> {
-                    jwtSecret ?: "development-jwt-secret-key-for-local-testing-only-change-in-production-32chars"
-                }
+        internal fun loadJwtSecret(environment: Environment, jwtSecret: String? = System.getenv("JWT_SECRET")): String {
+            val problem = when {
+                jwtSecret.isNullOrBlank() ->
+                    if (environment == Environment.LOCAL) return randomSecret() else "is required"
+                jwtSecret in KNOWN_PUBLIC_SECRETS -> "is a publicly known example value"
+                environment == Environment.LOCAL -> return jwtSecret
+                jwtSecret.length < 32 -> "must be at least 32 characters long"
+                jwtSecret.matches(Regex("^[a-zA-Z0-9]{32}$")) -> "appears to be low entropy"
+                else -> return jwtSecret
             }
+            throw IllegalStateException("JWT_SECRET $problem. Generate one with: openssl rand -base64 32")
+        }
+
+        private fun randomSecret(): String {
+            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            return Base64.getEncoder().encodeToString(bytes)
         }
     }
 

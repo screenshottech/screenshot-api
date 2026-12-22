@@ -6,6 +6,7 @@ import dev.screenshotapi.core.domain.exceptions.UserAlreadyExistsException
 import dev.screenshotapi.core.domain.exceptions.ValidationException
 import dev.screenshotapi.core.domain.repositories.UserRepository
 import dev.screenshotapi.core.domain.repositories.PlanRepository
+import dev.screenshotapi.core.ports.output.HashingPort
 import dev.screenshotapi.core.usecases.common.UseCase
 import dev.screenshotapi.core.usecases.email.SendWelcomeEmailUseCase
 import dev.screenshotapi.core.usecases.email.SendWelcomeEmailRequest
@@ -15,6 +16,7 @@ import org.slf4j.LoggerFactory
 class RegisterUserUseCase(
     private val userRepository: UserRepository,
     private val planRepository: PlanRepository,
+    private val hashingPort: HashingPort,
     private val sendWelcomeEmailUseCase: SendWelcomeEmailUseCase? = null
 ) : UseCase<RegisterUserRequest, RegisterUserResponse> {
     
@@ -41,7 +43,7 @@ class RegisterUserUseCase(
             ?: throw ValidationException.Custom("No plans available", "plan")
         
         // Create user with hashed password
-        val passwordHash = request.password.hashCode().toString()
+        val passwordHash = hashingPort.hashSecure(request.password)
         val user = User(
             id = "user_${System.currentTimeMillis()}",
             email = request.email,

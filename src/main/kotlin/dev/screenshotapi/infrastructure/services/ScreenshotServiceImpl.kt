@@ -4,6 +4,7 @@ import com.microsoft.playwright.BrowserType
 import com.microsoft.playwright.Page
 import com.microsoft.playwright.Playwright
 import com.microsoft.playwright.options.LoadState
+import com.microsoft.playwright.options.Proxy
 import com.microsoft.playwright.options.ScreenshotType
 import dev.screenshotapi.core.domain.entities.ScreenshotFormat
 import dev.screenshotapi.core.domain.entities.ScreenshotRequest
@@ -35,8 +36,13 @@ class ScreenshotServiceImpl(
     private val storagePort: StorageOutputPort,
     private val config: ScreenshotConfig,
     private val urlSecurityPort: UrlSecurityPort,
+    private val egressGuardProxy: EgressGuardProxy,
     private val screenshotTokenService: ScreenshotTokenService? = null
 ) : ScreenshotService {
+
+    private companion object {
+        const val WEBRTC_THROUGH_PROXY_ONLY = "--force-webrtc-ip-handling-policy=disable_non_proxied_udp"
+    }
 
     private val logger = LoggerFactory.getLogger(this::class.java)
 
@@ -95,7 +101,9 @@ class ScreenshotServiceImpl(
                 val browser = playwright.chromium().launch(
                     BrowserType.LaunchOptions()
                         .setHeadless(true)
-                        .setArgs(config.getOptimalBrowserArgs())
+                        .setArgs(config.getOptimalBrowserArgs() + WEBRTC_THROUGH_PROXY_ONLY)
+                        // Chromium skips the proxy for loopback hosts unless told otherwise
+                        .setProxy(Proxy(egressGuardProxy.url).setBypass("<-loopback>"))
                 )
 
                 browser.use {
@@ -255,16 +263,11 @@ class ScreenshotServiceImpl(
                 page.addInitScript(stealthScript)
             }
             
-            // Configure additional stealth headers
+            // These apply to every request of the page. Headers Chromium manages itself (Connection,
+            // Sec-Fetch-*, Accept...) must stay out: they make it drop images and scripts
             page.setExtraHTTPHeaders(mapOf(
                 "Accept-Language" to "en-US,en;q=0.9",
-                "Accept" to "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
-                "Accept-Encoding" to "gzip, deflate, br",
-                "DNT" to "1",
-                "Connection" to "keep-alive",
-                "Sec-Fetch-Dest" to "document",
-                "Sec-Fetch-Mode" to "navigate",
-                "Sec-Fetch-Site" to "none"
+                "DNT" to "1"
             ))
             
             logger.debug("Stealth mode configured successfully")

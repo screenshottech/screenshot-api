@@ -1655,26 +1655,6 @@ paths:
                         type: integer
                         example: 49
 
-  /test-screenshot:
-    get:
-      tags: [System]
-      summary: Test screenshot generation
-      description: Test endpoint for screenshot generation without authentication
-      responses:
-        '200':
-          description: Test screenshot initiated
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  message:
-                    type: string
-                    example: "Test screenshot initiated"
-                  jobId:
-                    type: string
-                    example: "test_job_123"
-
   # Admin endpoints
   /api/v1/admin/users:
     get:

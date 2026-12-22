@@ -260,6 +260,10 @@ JWT_ISSUER=screenshotapi-api                       # JWT issuer
 JWT_AUDIENCE=screenshotapi-api-users               # JWT audience
 JWT_EXPIRATION_HOURS=24                            # JWT expiration
 
+# Outbound requests (captured pages and webhooks)
+EGRESS_ALLOWED_PORTS=80,443                        # Comma separated, or * for any port
+EGRESS_ALLOW_PRIVATE_NETWORKS=false                # true only to capture internal sites on a trusted network
+
 # API Key Configuration
 API_KEY_PREFIX=sk_                                 # API key prefix
 API_KEY_LENGTH=32                                  # API key length (excluding prefix)

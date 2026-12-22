@@ -1,7 +1,6 @@
 package dev.screenshotapi.infrastructure.adapters.input.rest
 
 
-import dev.screenshotapi.core.domain.services.ScreenshotService
 import dev.screenshotapi.infrastructure.config.AppConfig
 import dev.screenshotapi.workers.WorkerManager
 import io.ktor.http.*
@@ -72,39 +71,6 @@ class HealthController : KoinComponent {
         )
 
         call.respond(HttpStatusCode.OK, metrics)
-    }
-
-    suspend fun testScreenshot(call: ApplicationCall) {
-        try {
-            val screenshotService: ScreenshotService by inject()
-
-            val request = dev.screenshotapi.core.domain.entities.ScreenshotRequest(
-                url = "https://carboit.com",
-                width = 1200,
-                height = 800,
-                fullPage = true,
-                format = dev.screenshotapi.core.domain.entities.ScreenshotFormat.PNG
-            )
-
-            val resultUrl = screenshotService.takeScreenshot(request)
-
-            call.respond(
-                HttpStatusCode.OK, mapOf(
-                    "status" to "success",
-                    "message" to "Screenshot taken successfully",
-                    "url" to resultUrl
-                )
-            )
-        } catch (e: Exception) {
-            call.respond(
-                HttpStatusCode.InternalServerError,
-                mapOf(
-                    "status" to "error",
-                    "message" to "Failed to take screenshot: ${e.message}",
-                    "stackTrace" to e.stackTraceToString()
-                )
-            )
-        }
     }
 
     private suspend fun checkReadiness(): ReadinessResponse {
